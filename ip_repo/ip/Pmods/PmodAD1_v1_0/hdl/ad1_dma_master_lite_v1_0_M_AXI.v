@@ -178,30 +178,30 @@
 	  begin                                                                        
 	    if (M_AXI_ARESETN == 0 || init_txn_pulse)                                                   
 	      begin                                                                    
-	        axi_awvalid <= 1'b0;                                                   
-	        axi_awaddr <= 1'b0;                                                   
-	        axi_wvalid <= 1'b0;                                                   
-	        write_index <= 0;                                                   
-	        axi_wdata <= C_M_START_DATA_VALUE;                                                   
-	        axi_bready <= 1'b0;                                                   
-	        if (init_txn_pulse) state_write <= IDLE;                                                    
+			axi_awvalid <= 1'b0;
+			axi_awaddr <= C_M_TARGET_SLAVE_BASE_ADDR;  // Start address for DMA writes
+			axi_wvalid <= 1'b0;
+			axi_bready <= 1'b0;
+			write_index <= 0;
+			axi_wdata <= buffer[0];  // Start with the first ADC data in buffer
+			state_write <= IDLE;                                                  
 	      end                                                                      
 	    else                                                                       
 	      begin                                                                    
 	        case(state_write)                                                
 	          IDLE:                                                                
 	            begin                                               
-	              if (init_txn_pulse == 0 && mst_exec_state == INIT_WRITE)                                                                  
+	                if (init_txn_pulse == 0 && mst_exec_state == INIT_WRITE && buffer_full)                                                                 
 	                begin                                                          
 	                  axi_awvalid <= 1;                                            
 	                  axi_wvalid <= 1;                                             
 	                  state_write <= WADDR;                                             
 	                end                                             
-	              else                                             
-	                begin                                             
-	                  state_write <= state_write;                                             
-	                  if (M_AXI_BVALID && axi_bready) axi_bready <= 0;                                             
-	                end                                             
+//	              else                                             
+//	                begin                                             
+//	                  state_write <= state_write;                                             
+//	                  if (M_AXI_BVALID && axi_bready) axi_bready <= 0;                                             
+//	                end                                             
 	           end                                             
 	         WADDR:                                             
 	//--------------------
@@ -254,24 +254,17 @@
 
 
 	           begin										      
-	             if (M_AXI_WREADY && (write_index == C_M_TRANSACTIONS_NUM-1))										      
+	             if (M_AXI_WREADY && axi_wvalid)										      
 	               begin										      
-	                 axi_awvalid <= 0;										      
-	                 axi_wvalid <= 0;										      
-	                 axi_bready <= 1;										      
-	                 axi_wdata <= C_M_START_DATA_VALUE;										      
-	                 write_index <= 0;										      
-	                 state_write <= IDLE;										      
+	                axi_wdata <= buffer[write_index];  // Write buffer data to M_AXI
+          write_index <= write_index + 1;
+          if (write_index == BUFFER_SIZE - 1) begin
+            axi_wvalid <= 0;
+            axi_bready <= 1;
+            state_write <= IDLE;
+            end								      
 	               end										      
-	             else if (axi_wvalid && M_AXI_WREADY  && buffer_full)										      
-	               begin										      
-	                 axi_wdata <= buffer[write_index];										      
-	                 axi_wvalid <= 1;										      
-	                 axi_awvalid <= 1;										      
-	                 write_index <= write_index + 1;										      
-	                 axi_bready <= 1;										      
-	                 state_write <= WADDR;										      
-	               end										      
+	             							      
 	           end										      
 	        endcase										      
 	      end										      
